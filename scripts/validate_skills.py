@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS_DIR = ROOT / "skills"
 NAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$")
+QUOTED_VALUE_RE = re.compile(r"""^(['"]).*\1$""")
 DISALLOWED_DOCS = {
     "README.md",
     "INSTALLATION_GUIDE.md",
@@ -34,7 +35,12 @@ def parse_frontmatter(path: Path) -> dict[str, str]:
         if ":" not in line:
             raise ValueError(f"invalid frontmatter line {index}: {line!r}")
         key, value = line.split(":", 1)
-        values[key.strip()] = value.strip().strip('"').strip("'")
+        value = value.strip()
+        if value.startswith(("[", "{")) and not QUOTED_VALUE_RE.match(value):
+            raise ValueError(
+                f"invalid frontmatter line {index}: quote YAML collection-like scalar values"
+            )
+        values[key.strip()] = value.strip('"').strip("'")
 
     raise ValueError("unterminated YAML frontmatter")
 

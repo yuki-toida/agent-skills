@@ -1,7 +1,7 @@
 ---
 name: harness-engineering
 description: Use this skill when the user wants to evaluate or improve a repository's AI agent harness. Applies to agent-facing instructions such as AGENTS.md, CLAUDE.md, skills, scoped rules, setup and validation commands, MCP/tool configuration, CI feedback loops, observability, and client-neutral packaging. Trigger on harness engineering, agent workflow quality, prompt/context architecture, skill organization, or whether a repo is ready for reliable agent work.
-argument-hint: [evaluate|fix|prune] <target>
+argument-hint: "[evaluate|fix|prune] <target>"
 ---
 
 # Harness Engineering
