@@ -40,12 +40,17 @@ Recommended optional files:
 - `scripts/`: deterministic helpers the agent can run.
 - `references/`: detailed context the agent should load only when needed.
 - `assets/`: templates, images, or other files used as output resources.
+- `agents/openai.yaml`: Codex-specific metadata (e.g. `policy.allow_implicit_invocation: false` to require explicit invocation).
+
+Optional frontmatter keys (`license`, `argument-hint`, `disable-model-invocation`, and others) are documented in [AGENTS.md](AGENTS.md#optional-frontmatter-fields). The validator warns on unrecognized keys to catch typos.
 
 Do not add README or changelog files inside individual skill directories. Put repository-level documentation here instead.
 
+Skills imported from other repositories must keep their `license:` frontmatter and be recorded in [ATTRIBUTIONS.md](ATTRIBUTIONS.md).
+
 ## Copy Targets
 
-- Codex: install skills to `$CODEX_HOME/skills`, or `~/.codex/skills` when `CODEX_HOME` is not set.
+- Codex: install skills to `$CODEX_HOME/skills`, or `~/.codex/skills` when `CODEX_HOME` is not set. Codex also discovers `~/.agents/skills/` and repo-local `.agents/skills/`; the `$CODEX_HOME/skills` location is currently the deprecated-but-supported backcompat path.
 - Claude Code: install skills to `$CLAUDE_HOME/skills`, or `~/.claude/skills` when `CLAUDE_HOME` is not set.
 - Claude project skills: copy a skill under a project's `.claude/skills/<skill-name>/`.
 
@@ -103,3 +108,8 @@ The validator checks that each skill has:
 - a folder name matching the skill name
 - Agent Skills naming and description length constraints
 - no extra documentation files inside the skill folder
+
+It also emits non-failing warnings for unrecognized frontmatter keys and
+unrecognized `agents/openai.yaml` policy keys, so typos surface in CI without
+blocking the build. CI runs the validator and an install dry-run on every push
+and pull request (see [.github/workflows/validate.yml](.github/workflows/validate.yml)).
