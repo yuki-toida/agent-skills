@@ -19,6 +19,23 @@ DISALLOWED_DOCS = {
     "CHANGELOG.md",
 }
 
+# Frontmatter keys this repository recognizes. Unknown keys are warned about
+# (to catch typos), not rejected, because different clients accept different
+# fields. See AGENTS.md "Optional Frontmatter Fields".
+KNOWN_FRONTMATTER_KEYS = {
+    "name",
+    "description",
+    "license",
+    "compatibility",
+    "argument-hint",
+    "disable-model-invocation",
+    "allowed-tools",
+    "model",
+}
+
+# Recognized keys inside a skill's Codex sibling `agents/openai.yaml`.
+KNOWN_OPENAI_POLICY_KEYS = {"allow_implicit_invocation", "products"}
+
 
 def parse_frontmatter(path: Path) -> dict[str, str]:
     text = path.read_text(encoding="utf-8")
@@ -45,18 +62,47 @@ def parse_frontmatter(path: Path) -> dict[str, str]:
     raise ValueError("unterminated YAML frontmatter")
 
 
-def validate_skill(skill_dir: Path) -> list[str]:
+def validate_openai_metadata(skill_dir: Path) -> tuple[list[str], list[str]]:
+    """Lightly validate a Codex `agents/openai.yaml` sibling file when present.
+
+    Catches policy-key typos that would silently disable invocation control.
+    """
     errors: list[str] = []
+    warnings: list[str] = []
+    meta_file = skill_dir / "agents" / "openai.yaml"
+    if not meta_file.exists():
+        return errors, warnings
+
+    rel = meta_file.relative_to(ROOT)
+    text = meta_file.read_text(encoding="utf-8")
+    in_policy = False
+    for raw in text.splitlines():
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        indent = len(raw) - len(raw.lstrip())
+        if indent == 0:
+            in_policy = raw.startswith("policy:")
+            continue
+        if in_policy and ":" in raw:
+            key = raw.split(":", 1)[0].strip()
+            if key and key not in KNOWN_OPENAI_POLICY_KEYS:
+                warnings.append(f"{rel}: unknown policy key {key!r} (possible typo)")
+    return errors, warnings
+
+
+def validate_skill(skill_dir: Path) -> tuple[list[str], list[str]]:
+    errors: list[str] = []
+    warnings: list[str] = []
     skill_file = skill_dir / "SKILL.md"
 
     if not skill_file.exists():
-        return [f"{skill_dir.relative_to(ROOT)}: missing SKILL.md"]
+        return [f"{skill_dir.relative_to(ROOT)}: missing SKILL.md"], warnings
 
     try:
         skill_text = skill_file.read_text(encoding="utf-8")
         frontmatter = parse_frontmatter(skill_file)
     except ValueError as exc:
-        return [f"{skill_file.relative_to(ROOT)}: {exc}"]
+        return [f"{skill_file.relative_to(ROOT)}: {exc}"], warnings
 
     name = frontmatter.get("name", "")
     description = frontmatter.get("description", "")
@@ -95,7 +141,15 @@ def validate_skill(skill_dir: Path) -> list[str]:
         if doc_path.exists():
             errors.append(f"{doc_path.relative_to(ROOT)}: move repository docs out of skill directories")
 
-    return errors
+    for key in frontmatter:
+        if key not in KNOWN_FRONTMATTER_KEYS:
+            warnings.append(f"{skill_file.relative_to(ROOT)}: unknown frontmatter key {key!r} (possible typo)")
+
+    meta_errors, meta_warnings = validate_openai_metadata(skill_dir)
+    errors.extend(meta_errors)
+    warnings.extend(meta_warnings)
+
+    return errors, warnings
 
 
 def main() -> int:
@@ -109,8 +163,14 @@ def main() -> int:
         return 0
 
     errors: list[str] = []
+    warnings: list[str] = []
     for skill_dir in skill_dirs:
-        errors.extend(validate_skill(skill_dir))
+        skill_errors, skill_warnings = validate_skill(skill_dir)
+        errors.extend(skill_errors)
+        warnings.extend(skill_warnings)
+
+    for warning in warnings:
+        print(f"WARNING: {warning}", file=sys.stderr)
 
     if errors:
         for error in errors:
