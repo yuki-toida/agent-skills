@@ -7,6 +7,9 @@ Use the full rubric only for broad assessments. For ordinary requests, prefer a 
 ## Primary Sources
 
 - [OpenAI, "Harness engineering: leveraging Codex in an agent-first world"](https://openai.com/index/harness-engineering/): engineering shifts from writing code to designing environments, specifying intent, and building feedback loops; agents need repository legibility, local validation, observability, and concise maps instead of giant instruction manuals.
+- [OpenAI, "An open-source spec for Codex orchestration: Symphony"](https://openai.com/index/open-source-codex-orchestration-symphony/): capable agents work better from objectives than rigid transitions; long-running orchestration needs isolated workspaces, persistent task state, bounded concurrency, retries, and observability.
+- [OpenAI, "Building self-improving tax agents with Codex"](https://openai.com/index/building-self-improving-tax-agents-with-codex/): reviewed production traces can become bounded findings, targeted evals, regression checks, and scoped agent tasks with explicit success conditions.
+- [OpenAI, "Introducing the Stateful Runtime Environment for Agents in Amazon Bedrock"](https://openai.com/index/introducing-the-stateful-runtime-environment-for-agents-in-amazon-bedrock/): production agent work needs durable context, tool and workflow state, safe resumption, identity and permission boundaries, and governance across long-running tasks.
 - [OpenAI Codex AGENTS.md guide](https://developers.openai.com/codex/guides/agents-md): Codex builds an instruction chain from global and project `AGENTS.md` / `AGENTS.override.md` files; closer files override earlier guidance; large combined guidance can hit size limits.
 - [OpenAI, "Unrolling the Codex agent loop"](https://openai.com/index/unrolling-the-codex-agent-loop/): the harness assembles instructions, tools, user input, environment context, skills metadata, sandbox details, and observations into the agent loop.
 - [Anthropic Claude Code memory docs](https://code.claude.com/docs/en/memory): `CLAUDE.md` is persistent context; use it for facts and rules that apply every session; move multi-step procedures or narrow-scope guidance to skills or scoped rules.
@@ -31,6 +34,8 @@ Do not treat D-only findings as high confidence. Use `unknown` rather than filli
 - Does it contain only stable, broadly applicable rules?
 - Are commands specific enough to run, such as `npm test`, `make lint`, or `python3 scripts/validate.py`?
 - Are broad preferences separated from task-specific procedures?
+- Do instructions state the objective, constraints, and success conditions before prescribing tactics?
+- Are rigid step sequences reserved for fragile, deterministic, or safety-critical operations?
 
 Red flags:
 
@@ -38,6 +43,8 @@ Red flags:
 - Vague rules such as "write good tests" without naming the expected checks.
 - Conflicting instructions between `AGENTS.md`, `CLAUDE.md`, nested rules, and README files.
 - Entrypoints reference nonexistent paths, commands, packages, or workflows.
+- A long sequence dictates model reasoning even though an objective, tools, and verifiable invariants would be sufficient.
+- Detailed tactics are specified without saying what successful completion means.
 
 ### 2. Progressive Disclosure
 
@@ -68,7 +75,24 @@ Red flags:
 - Secrets or tokens in committed examples.
 - Client-specific setup duplicated across multiple files with no canonical source.
 
-### 4. Feedback Loops
+### 4. Claims and Enforcement
+
+- For claims such as "canonical", "source of truth", "validated", "generated", "synced", "automatic", or "isolated", is there an identifiable enforcing mechanism?
+- Does that mechanism cover every path, artifact, or condition implied by the prose?
+- Are partial, changed-file-only, opt-in, environment-dependent, and best-effort checks described with their real scope?
+- Are strong constraints such as byte equality, generated-file ownership, or shared-template synchronization discoverable from the relevant edit entrypoint?
+- Do stated authority and precedence match the actual import, resolution, generation, and validation paths?
+- Can the guarantee be supported with executed or structural evidence? If not, is it marked unknown rather than assumed true?
+
+Red flags:
+
+- A broad guarantee is backed by a spot check or a small subset of the claimed surface.
+- A hard mechanical constraint exists but is absent from the instructions an editor will read.
+- A declared source of truth is excluded from its validator, overwritten by another process, or bypassed by a consumer.
+- Documentation says synchronization or generation is automatic, but the actual process is manual or can silently drift.
+- A command name implies complete validation while its implementation covers only selected paths or fields.
+
+### 5. Feedback Loops
 
 - Can agents validate their own changes locally?
 - Are lint, unit, integration, UI, and smoke checks documented with expected cost or scope?
@@ -76,6 +100,8 @@ Red flags:
 - For UI or service work, can agents inspect screenshots, DOM state, logs, metrics, traces, or test artifacts?
 - Are there changed-file or targeted validation lanes for routine work, plus a full gate for release or landing work?
 - Is there a post-install or smoke check for skill repositories?
+- When harness behavior changes because of a real failure, can the smallest representative task or artifact be replayed when the cost is justified?
+- Can repeated production, CI, or review failures become bounded checks or evals with explicit success conditions?
 
 Red flags:
 
@@ -84,8 +110,10 @@ Red flags:
 - UI behavior that requires human screenshots or manual copy/paste to inspect.
 - Only a full expensive test suite is documented, causing agents to skip validation for small changes.
 - Test commands exist in docs but fail immediately because dependencies, fixtures, seeds, or services are undocumented.
+- Harness rules accumulate from anecdotes without a reproducible failure, regression signal, or reason to keep them.
+- A harness change passes syntax checks but is never exercised against the behavior it is meant to improve.
 
-### 5. Tooling and Legibility
+### 6. Tooling and Legibility
 
 - Are MCP servers, CLI tools, browser tools, or local scripts documented where agents can find them?
 - Is repository state observable through commands rather than tribal knowledge?
@@ -98,7 +126,26 @@ Red flags:
 - Tool setup exists but no instructions explain when to use each tool.
 - Client-specific paths and command formats are scattered through shared docs.
 
-### 6. Safety and Boundaries
+### 7. Autonomy, State, and Isolation
+
+Use this section only when the repository supports long-running or background agents, concurrent worktrees or workspaces, shared mutable services, or destructive integration workflows. Otherwise, skip it rather than reporting missing orchestration as a gap.
+
+- Is mutable state scoped per task, workspace, or worktree rather than shared implicitly?
+- Can interrupted work resume without repeating unsafe or destructive steps?
+- Are retries bounded, observable, and idempotent where required?
+- Can cancellation and cleanup target only the resources owned by that run?
+- Are task state, ownership, progress, failure, and human handoff recoverable without relying on one chat session?
+- Can concurrent agents use databases, ports, caches, generated outputs, branches, and external sandboxes without corrupting one another?
+
+Red flags:
+
+- Parallel worktrees share a fixed database, port, cache, generated output, or mutable environment with destructive operations.
+- Restarting a task repeats migrations, external writes, or cleanup without an idempotency boundary.
+- A stalled or crashed agent loses the only record of progress, decisions, or pending work.
+- Cleanup uses broad paths, process matching, or resource names that can affect another run.
+- Retries can continue indefinitely, hide a persistent failure, or bypass a required human decision.
+
+### 8. Safety and Boundaries
 
 - Are destructive operations explicitly gated?
 - Are deploys, external writes, production data access, and credential changes separated from routine edit workflows?
@@ -113,12 +160,14 @@ Red flags:
 - Vendor-specific instruction files that duplicate the portable source of truth.
 - Release or publish commands appear in generic always-loaded instructions without approval language.
 
-### 7. Harness Garbage Collection
+### 9. Harness Garbage Collection
 
 - Are old docs, paths, commands, hooks, rules, skills, and workaround notes still true?
 - Are duplicated rules consolidated into one source of truth?
 - Are advisory rules that still matter promoted to mechanical checks?
 - Are advisory rules that no longer matter removed?
+- Can model- or tool-specific workarounds still be reproduced on the currently supported runtime?
+- Is there enough evidence to know what failure a workaround prevents and when to re-evaluate it?
 - Would deleting or shortening a harness artifact make the agent path clearer without losing a real constraint?
 
 Red flags:
@@ -128,7 +177,7 @@ Red flags:
 - A workaround is optimized for an old model, tool limitation, or one-off failure.
 - A rule exists only because of a past failure but no longer has evidence or enforcement.
 
-### 8. Advanced Distribution and Sync
+### 10. Advanced Distribution and Sync
 
 Use this section only for skill catalogs, generated skills, vendored skills, or multi-client distribution.
 
@@ -150,8 +199,13 @@ Red flags:
 - Convert repeated multi-step prompts into a skill.
 - Move package- or subsystem-specific rules closer to that subsystem.
 - Add one reliable validation command before adding prose about quality.
+- Replace an overbroad guarantee with its exact coverage, or expand enforcement to match the guarantee.
+- Expose a hidden hard constraint from the closest instruction or entrypoint an editor will read.
 - Add scripts for fragile or repeated checks instead of asking agents to improvise.
 - Prefer reusing or clarifying existing commands before adding new harness machinery.
+- State objectives and mechanically verifiable invariants instead of scripting flexible model reasoning.
+- Scope databases, ports, caches, generated outputs, and cleanup to the task or worktree when concurrent execution is supported.
+- Preserve a reviewed failure as the smallest practical regression artifact or replayable task when harness behavior changes.
 - Use `CLAUDE.md` to import `AGENTS.md` when both clients should share the same instructions.
 - Keep portable skills under `skills/<name>/` and isolate client-specific install logic.
 - Add changed-file validation lanes when full checks are too expensive for every edit.
